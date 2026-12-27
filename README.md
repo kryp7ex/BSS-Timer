@@ -2,7 +2,8 @@
 
 Автономный веб-таймер для отслеживания событий, боссов и диспенсеров в **Bee Swarm Simulator** (Roblox).
 
-### 👉 **[ЗАПУСТИТЬ BSS TIMER ОНЛАЙН](https://github.io)**
+### 👉 **[ЗАПУСТИТЬ BSS TIMER ОНЛАЙН](https://kirillkurbatov2011-lang.github.io/BSS-Timer/)**
+
 
 ---
 

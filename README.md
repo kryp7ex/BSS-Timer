@@ -7,8 +7,8 @@
 ### 🔗 Запуск и скачивание
 
 * 🌐 **Запустить онлайн:** https://kryp7ex.github.io/BSS-Timer/
-* 📦 **Скачать релиз (v1.0.0):** https://github.com
-* 📄 **Исходный код (`index.html`):** https://github.com
+* 📦 **Скачать релиз (v1.0.0):** https://github.com/kryp7ex/BSS-Timer/releases/latest
+* 📄 **Исходный код (`index.html`):** https://github.com/kryp7ex/BSS-Timer/blob/main/index.html
 
 ---
 
@@ -32,4 +32,4 @@
 ---
 
 ## 💬 Отзывы и предложения
-Нашли ошибку или хотите предложить новый таймер? Напишите во вкладку **Issues**: https://github.com
+Нашли ошибку или хотите предложить новый таймер? Напишите во вкладку **Issues**: https://github.com/kryp7ex/BSS-Timer/issues

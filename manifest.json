@@ -1,0 +1,24 @@
+{
+  "name": "BSS Timer",
+  "short_name": "BSS Timer",
+  "description": "Таймер для оповещения ивентов и боссов в Bee Swarm Simulator",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121212",
+  "theme_color": "#ffb74d",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%231e1e1e'/%3E%3Cpolygon points='96,33 150,64 150,128 96,159 42,128 42,64' fill='%23ffb74d'/%3E%3Ccircle cx='96' cy='96' r='33' fill='%231e1e1e'/%3E%3Cpath d='M96 75 V96 L111 105' stroke='%23ffb74d' stroke-width='7.5' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='144' cy='48' r='15' fill='%231e1e1e'/%3E%3Ccircle cx='144' cy='48' r='9' fill='%23ffb74d'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%231e1e1e'/%3E%3Cpolygon points='256,88 400,172 400,340 256,424 112,340 112,172' fill='%23ffb74d'/%3E%3Ccircle cx='256' cy='256' r='88' fill='%231e1e1e'/%3E%3Cpath d='M256 200 V256 L296 280' stroke='%23ffb74d' stroke-width='20' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='384' cy='128' r='40' fill='%231e1e1e'/%3E%3Ccircle cx='384' cy='128' r='24' fill='%23ffb74d'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

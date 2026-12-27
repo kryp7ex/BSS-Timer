@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffb74d">
+    <title>BSS Timer</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%231e1e1e'/%3E%3Cpolygon points='64,22 100,43 100,85 64,106 28,85 28,43' fill='%23ffb74d'/%3E%3Ccircle cx='64' cy='64' r='22' fill='%231e1e1e'/%3E%3Cpath d='M64 50 V64 L74 70' stroke='%23ffb74d' stroke-width='5' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='96' cy='32' r='10' fill='%231e1e1e'/%3E%3Ccircle cx='96' cy='32' r='6' fill='%23ffb74d'/%3E%3C/svg%3E">
+    <style>
+        :root {
+            --bg: #121212; --surface: #1e1e1e; --surface-hover: #262626;
+            --text: #e0e0e0; --muted: #9e9e9e; --accent: #ffb74d;
+            --accent-rgb: 255, 183, 77; --danger: #ef5350; --success: #66bb6a;
+            --border: #2c2c2c; --radius: 12px; --font-scale: 1;
+            --border-width: 1px; --border-style: solid; --border-color: var(--border);
+            --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+        [data-theme="amoled"] { --bg:#000; --surface:#0d0d0d; --surface-hover:#161616; --border:#222; --text:#f0f0f0; }
+        [data-theme="midnight"] { --bg:#0f172a; --surface:#1e293b; --surface-hover:#273549; --border:#334155; --text:#e2e8f0; }
+        [data-theme="forest"] { --bg:#101f14; --surface:#1b3022; --surface-hover:#25402e; --border:#2d4a38; --text:#e6f4ea; }
+        [data-theme="dracula"] { --bg:#282a36; --surface:#343746; --surface-hover:#424558; --border:#44475a; --text:#f8f8f2; }
+        [data-theme="nord"] { --bg:#2e3440; --surface:#3b4252; --surface-hover:#434c5e; --border:#4c566a; --text:#eceff4; }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: var(--font);
+            font-size: calc(16px * var(--font-scale));
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            padding: 20px 16px 60px;
+            min-height: 100vh;
+            transition: background .25s, color .25s;
+            position: relative;
+            overflow-x: hidden;
+        }
+        #bgCanvas { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+        .app { width: 100%; max-width: 780px; display: flex; flex-direction: column; gap: 14px; position: relative; z-index: 1; }
+
+        header {
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+        }
+        h1 {
+            font-size: 1.45rem; font-weight: 700; color: var(--accent);
+            cursor: pointer; letter-spacing: .3px;
+            display: flex; align-items: center; gap: 10px;
+        }
+        h1:hover { opacity: .88; }
+        .title-icon { width: 30px; height: 30px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
+        .title-icon svg { width: 100%; height: 100%; display: block; }
+        .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+        button {
+            background: var(--surface); color: var(--text);
+            border: 1px solid var(--border); padding: 8px 14px;
+            border-radius: 8px; cursor: pointer; font-size: .88rem;
+            font-weight: 500; transition: all .18s; font-family: inherit;
+        }
+        button:hover { background: var(--surface-hover); border-color: var(--accent); }
+        button.primary { background: var(--accent); color: #000; border: none; font-weight: 700; }
+        button.primary:hover { filter: brightness(1.08); }
+        button.running { background: transparent !important; color: var(--accent) !important; border: 1.5px solid var(--accent) !important; font-weight: 600; }
+        button.claim-btn { background: var(--success); color: #000; border: none; font-weight: 700; }
+        button.claim-btn:hover { filter: brightness(1.08); }
+        button.icon-btn { padding: 8px 11px; font-size: 1rem; }
+        button.small { padding: 5px 10px; font-size: .78rem; }
+
+        .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+        .tab-btn {
+            padding: 6px 12px; font-size: .8rem; border-radius: 8px;
+            background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+        }
+        .tab-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(var(--accent-rgb), .12); font-weight: 600; }
+
+        .stats-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; font-size: .82rem; color: var(--muted); }
+        .stats-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+        .pill { background: var(--surface); border: 1px solid var(--border); padding: 4px 10px; border-radius: 999px; font-size: .76rem; }
+        .pill b { color: var(--text); }
+
+        .search-wrap { position: relative; display: inline-flex; align-items: center; }
+        .search-input { width: 220px; max-width: 100%; padding-right: 30px !important; }
+        .search-clear {
+            position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+            background: none; border: none; color: var(--muted);
+            width: 24px; height: 24px; padding: 0; border-radius: 50%;
+            display: none; align-items: center; justify-content: center;
+            font-size: .78rem; cursor: pointer; line-height: 1;
+        }
+        .search-clear.visible { display: inline-flex; }
+        .search-clear:hover { color: var(--text); background: var(--surface-hover); }
+
+        .settings-panel {
+            background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+            padding: 14px 16px; display: none; flex-direction: column; gap: 12px;
+            max-height: 78vh; overflow-y: auto;
+        }
+        .settings-panel.open { display: flex; }
+        .settings-section-title { font-size: .78rem; text-transform: uppercase; letter-spacing: .6px; color: var(--accent); font-weight: 700; margin-top: 4px; }
+        .settings-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+        .settings-label { font-size: .86rem; color: var(--muted); font-weight: 600; }
+        .inline-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+        .switch { position: relative; display: inline-block; width: 40px; height: 22px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; inset: 0; background-color: var(--border); transition: .25s; border-radius: 22px; }
+        .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: var(--text); transition: .25s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--accent); }
+        input:checked + .slider:before { transform: translateX(18px); background-color: #000; }
+
+        input[type="range"] { accent-color: var(--accent); width: 130px; cursor: pointer; }
+        input[type="text"], input[type="number"], select {
+            background: var(--bg); color: var(--text); border: 1px solid var(--border);
+            border-radius: 8px; padding: 7px 11px; font-size: .84rem; font-family: inherit;
+            outline: none; transition: border-color .15s;
+        }
+        input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: var(--accent); }
+
+        .swatch-list { display: flex; gap: 6px; align-items: center; }
+        .swatch {
+            width: 22px; height: 22px; border-radius: 50%; padding: 0;
+            background: var(--sw); border: 2px solid rgba(255,255,255,.25);
+            cursor: pointer; transition: transform .15s, border-color .15s;
+        }
+        .swatch:hover { transform: scale(1.15); border-color: #fff; }
+        .swatch.active { border-color: #fff; box-shadow: 0 0 8px var(--sw); }
+
+        .color-circle {
+            position: relative; width: 30px; height: 30px; border-radius: 50%;
+            background: conic-gradient(#ff5252, #ffb74d, #fff176, #66bb6a, #40c4ff, #ab47bc, #ff5252);
+            padding: 3px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+            box-shadow: 0 2px 6px rgba(0,0,0,.35); transition: transform .15s;
+        }
+        .color-circle:hover { transform: scale(1.08); }
+        .color-circle-inner { width: 100%; height: 100%; border-radius: 50%; background: var(--picked, #ffb74d); border: 2px solid var(--bg); }
+        .color-circle input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: none; padding: 0; }
+
+        .color-circle-sm {
+            position: relative; width: 28px; height: 28px; border-radius: 50%;
+            background: conic-gradient(#ff5252, #ffb74d, #66bb6a, #40c4ff, #ab47bc, #ff5252);
+            padding: 3px; cursor: pointer; flex-shrink: 0; display: inline-flex;
+        }
+        .color-circle-sm .color-circle-inner { background: var(--picked, #66bb6a); }
+        .color-circle-sm input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: none; }
+
+        .custom-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--bg); padding: 10px; border-radius: 10px; border: 1px solid var(--border); }
+        .custom-form input[type="text"] { flex: 1; min-width: 130px; }
+        .custom-form input[type="number"] { width: 64px; }
+
+        #timers { display: flex; flex-direction: column; gap: 10px; }
+        .timer-card {
+            background: var(--surface);
+            border-width: var(--border-width);
+            border-style: var(--border-style);
+            border-color: var(--border-color);
+            padding: 12px 14px 16px;
+            display: flex; flex-direction: column;
+            transition: border-color .25s, box-shadow .25s;
+            position: relative; overflow: hidden;
+        }
+        body.glass-on .timer-card, body.glass-on .settings-panel {
+            background: rgba(30,30,30,.62); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        }
+        body.shape-rounded .timer-card { border-radius: 12px; }
+        body.shape-sharp .timer-card { border-radius: 2px; }
+        body.shape-pill .timer-card { border-radius: 28px; padding-left: 18px; padding-right: 18px; }
+
+        body.border-glow .timer-card { box-shadow: 0 0 12px var(--border-color), inset 0 0 6px var(--border-color); }
+        .timer-card.ready { border-color: var(--success) !important; box-shadow: 0 0 14px rgba(102,187,106,.3); }
+
+        .card-header { display: flex; align-items: center; gap: 12px; width: 100%; position: relative; z-index: 1; }
+        .timer-icon {
+            width: 54px; height: 54px; flex-shrink: 0; border-radius: 12px;
+            background: linear-gradient(145deg, rgba(255,255,255,0.06), rgba(0,0,0,0.35));
+            box-shadow: inset 0 1px 1px rgba(255,255,255,0.1), 0 2px 6px rgba(0,0,0,0.3);
+            object-fit: contain; padding: 3px; border: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: center; font-size: 1.7rem;
+        }
+        .timer-info { flex: 1; min-width: 0; }
+        .timer-name { font-weight: 650; margin-bottom: 2px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .timer-time { font-size: 1.16rem; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; }
+        .timer-time.ready { color: var(--success); }
+
+        .card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        .pin-btn { background: none; border: none; color: var(--muted); font-size: 1.15rem; cursor: pointer; padding: 4px 6px; transition: color .15s, transform .15s; }
+        .pin-btn:hover { transform: scale(1.15); }
+        .pin-btn.pinned { color: var(--accent); }
+
+        .progress-wrap {
+            position: absolute; left: 0; right: 0; bottom: 0; height: 7px;
+            background: rgba(255,255,255,0.06); overflow: hidden; z-index: 1;
+        }
+        .progress-fill {
+            height: 100%; width: 0%;
+            background: linear-gradient(90deg, var(--accent), #ffe082);
+            border-radius: 0 99px 99px 0;
+            transition: width .35s linear, background .3s;
+        }
+        .timer-card.ready .progress-fill {
+            background: linear-gradient(90deg, var(--success), #a5d6a7);
+            border-radius: 0;
+        }
+
+        .badge-ready { background: var(--success); color: #000; padding: 2px 7px; border-radius: 4px; font-size: .7rem; font-weight: 800; display: none; letter-spacing: .3px; }
+        .timer-card.ready .badge-ready { display: inline-block; }
+        .pause-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: .75rem; color: var(--muted); background: var(--bg); border: 1px solid var(--border); padding: 2px 7px; border-radius: 6px; cursor: pointer; }
+        .delete-custom-btn { background: none; border: none; color: var(--danger); cursor: pointer; font-size: .85rem; padding: 4px; opacity: .75; }
+        .delete-custom-btn:hover { opacity: 1; }
+
+        body.compact .timer-icon { width: 38px; height: 38px; }
+        body.compact .timer-card { padding: 8px 12px 13px; }
+        body.compact .timer-time { font-size: 1rem; }
+
+        .toast {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: var(--surface); border: 1px solid var(--accent);
+            padding: 10px 16px; border-radius: 10px; display: none;
+            align-items: center; gap: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.55);
+            z-index: 100; font-weight: 600; font-size: .9rem; cursor: pointer;
+        }
+        .toast img { width: 32px; height: 32px; border-radius: 6px; }
+
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,.65); backdrop-filter: blur(4px);
+            display: none; align-items: center; justify-content: center; z-index: 200; padding: 16px;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal {
+            background: var(--surface); border: 1px solid var(--accent); border-radius: 16px;
+            max-width: 480px; width: 100%; padding: 20px; display: flex; flex-direction: column; gap: 14px;
+            box-shadow: 0 12px 32px rgba(0,0,0,.6);
+        }
+        .modal h2 { color: var(--accent); font-size: 1.25rem; display: flex; align-items: center; gap: 8px; }
+        .modal ul { padding-left: 18px; font-size: .88rem; color: var(--muted); display: flex; flex-direction: column; gap: 5px; }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+    </style>
+</head>
+<body>
+<canvas id="bgCanvas"></canvas>
+
+<div class="app">
+    <header>
+        <h1 id="appTitle" title="Нажмите, чтобы изменить название">
+            <span class="title-icon">
+                <svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="128" height="128" rx="28" fill="#1e1e1e"/>
+                    <polygon points="64,22 100,43 100,85 64,106 28,85 28,43" fill="#ffb74d"/>
+                    <circle cx="64" cy="64" r="22" fill="#1e1e1e"/>
+                    <path d="M64 50 V64 L74 70" stroke="#ffb74d" stroke-width="5" stroke-linecap="round" fill="none"/>
+                    <circle cx="96" cy="32" r="10" fill="#1e1e1e"/>
+                    <circle cx="96" cy="32" r="6" fill="#ffb74d"/>
+                </svg>
+            </span>
+            <span id="titleText">BSS Timer</span>
+        </h1>
+        <div class="controls">
+            <button class="icon-btn" id="toggleSettings" title="Настройки">⚙</button>
+            <button class="primary" id="globalToggleBtn">▶ Запустить все</button>
+        </div>
+    </header>
+
+    <div class="tabs" id="tabs"></div>
+
+    <div class="stats-bar">
+        <div class="stats-pills">
+            <span class="pill">Активно: <b id="statRunning">0</b></span>
+            <span class="pill">Готово: <b id="statReady">0</b></span>
+        </div>
+        <div class="search-wrap">
+            <input type="text" id="searchInput" class="search-input" placeholder="Поиск по названию...">
+            <button class="search-clear" id="searchClearBtn" title="Очистить поиск (Esc)">✕</button>
+        </div>
+    </div>
+
+    <div class="settings-panel" id="settingsPanel">
+        <div class="settings-section-title">Внешний вид</div>
+        <div class="settings-row">
+            <span class="settings-label">Тема</span>
+            <select id="themeSelect">
+                <option value="dark">Dark</option>
+                <option value="amoled">AMOLED</option>
+                <option value="midnight">Midnight</option>
+                <option value="forest">Forest</option>
+                <option value="dracula">Dracula</option>
+                <option value="nord">Nord</option>
+            </select>
+        </div>
+        <div class="settings-row">
+            <span class="settings-label">Акцентный цвет</span>
+            <div class="inline-group">
+                <div class="swatch-list" id="accentSwatches">
+                    <button class="swatch" data-color="#ffb74d" style="--sw:#ffb74d" title="#ffb74d"></button>
+                    <button class="swatch" data-color="#38bdf8" style="--sw:#38bdf8" title="#38bdf8"></button>
+                    <button class="swatch" data-color="#81c784" style="--sw:#81c784" title="#81c784"></button>
+                    <button class="swatch" data-color="#f06292" style="--sw:#f06292" title="#f06292"></button>
+                    <button class="swatch" data-color="#bd93f9" style="--sw:#bd93f9" title="#bd93f9"></button>
+                    <button class="swatch" data-color="#ff5252" style="--sw:#ff5252" title="#ff5252"></button>
+                </div>
+                <label class="color-circle" title="Свой цвет">
+                    <span class="color-circle-inner" id="accentCircleInner"></span>
+                    <input type="color" id="accentPicker" value="#ffb74d">
+                </label>
+                <button class="small" id="resetAccentBtn">Сброс</button>
+            </div>
+        </div>
+        <div class="settings-row">
+            <span class="settings-label">Фон</span>
+            <select id="bgSelect">
+                <option value="none">Без фона</option>
+                <option value="snow">Снег</option>
+                <option value="stars">Звёзды / Пыльца</option>
+            </select>
+        </div>
+        <div class="settings-row">
+            <span class="settings-label">Стекло (Blur)</span>
+            <label class="switch"><input type="checkbox" id="glassToggle"><span class="slider"></span></label>
+        </div>
+        <div class="settings-row">
+            <span class="settings-label">Компактный режим</span>
+            <label class="switch"><input type="checkbox" id="compactToggle"><span class="slider"></span></label>
+        </div>
+        <div class="settings-row">
+            <span class="settings-label">Размер шрифта</span>
+            <input type="range" id="fontScaleRange" min="0.85" max="1.25" step="0.05" value="1">
+        </div>
+
+        <div class="settings-section-title">Карточки</div>
+        <div class="settings-row">
+            <span class="settings-label">Форма карточки</span>
+            <select id="cardShapeSelect">
+                <option value="rounded">Скруглённые</option>
+                <option value="sharp">Острые</option>
+                <option value="pill">Капсула</option>
+            </select>
+        </div>
+        <div class="settings-row">
+            <span class="settings-label">Стиль обводки</span>
+            <select id="borderStyleSelect">
+                <option value="solid">Сплошная</option>
+                <option value="dashed">Пунктир</option>
+                <option value="glow">Неон (свечение)</option>
+            </select>
+        </div>
+        <div class="settings-row">
+            <span class="settings-label">Цвет обводки</span>
+            <div class="inline-group">
+                <select id="borderColorMode">
+                    <option value="theme">Цвет темы</option>
+                    <option value="accent">Акцентный</option>
+                    <option value="custom">Свой цвет</option>
+                </select>
+                <label class="color-circle" title="Свой цвет обводки">
+                    <span class="color-circle-inner" id="borderCircleInner"></span>
+                    <input type="color" id="borderColorPicker" value="#ffb74d">
+                </label>
+            </div>
+        </div>
+
+        <div class="settings-section-title">Игровые данные (боссы)</div>
+        <div class="settings-row">
+            <span class="settings-label">Gifted Vicious Bee (−15% респавн)</span>
+            <label class="switch"><input type="checkbox" id="giftedViciousToggle"><span class="slider"></span></label>
+        </div>
+        <div class="settings-row">
+            <span class="settings-label">Monster Respawn (Stick Bug Amulet)</span>
+            <div class="inline-group">
+                <label class="switch"><input type="checkbox" id="amuletRespawnToggle"><span class="slider"></span></label>
+                <input type="number" id="amuletRespawnPercent" min="0" max="90" step="1" value="8" style="width:64px;" title="Процент сокращения">
+                <span style="font-size:.82rem;color:var(--muted);">%</span>
+                <span id="totalRespawnReduction" class="pill" style="padding:2px 8px;font-size:.74rem;">Итого: −0%</span>
+            </div>
+        </div>
+
+        <div class="settings-section-title">Звук</div>
+        <div class="settings-row">
+            <span class="settings-label">Звуковые уведомления</span>
+            <label class="switch"><input type="checkbox" id="soundToggle" checked><span class="slider"></span></label>
+        </div>
+        <div class="settings-row">
+            <span class="settings-label">Мелодия</span>
+            <select id="soundSelect">
+                <option value="bell">Мягкий колокольчик</option>
+                <option value="harp">Тёплая арфа</option>
+                <option value="crystal">Кристалл</option>
+                <option value="zen">Дзен-волна</option>
+                <option value="space">Космос</option>
+                <option value="marimba">Маримба</option>
+                <option value="chime">Нежный аккорд</option>
+                <option value="lullaby">Колыбельная</option>
+                <option value="vibes">Вибрафон</option>
+                <option value="celesta">Челеста</option>
+                <option value="pad">Мягкий пэд</option>
+                <option value="musicbox">Музыкальная шкатулка</option>
+                <option value="drop">Капля воды</option>
+                <option value="chords">Тёплые аккорды</option>
+            </select>
+        </div>
+        <div class="settings-row">
+            <span class="settings-label">Громкость</span>
+            <div class="inline-group">
+                <input type="range" id="volumeRange" min="0.05" max="0.35" step="0.05" value="0.12">
+                <button class="small" id="testSoundBtn">Проверить</button>
+            </div>
+        </div>
+        <div class="settings-row">
+            <span class="settings-label">Повторять до нажатия «Забрал»</span>
+            <label class="switch"><input type="checkbox" id="repeatSoundToggle"><span class="slider"></span></label>
+        </div>
+
+        <div class="settings-section-title">Свои таймеры</div>
+        <div class="custom-form">
+            <input type="text" id="customName" placeholder="Название" maxlength="28">
+            <input type="text" id="customEmoji" placeholder="Эмодзи" value="⏱" maxlength="4" style="width:70px;">
+            <input type="number" id="customH" min="0" max="99" value="1" title="Часы">
+            <input type="number" id="customM" min="0" max="59" value="0" title="Минуты">
+            <input type="number" id="customS" min="0" max="59" value="0" title="Секунды">
+            <label class="color-circle-sm" title="Цвет метки">
+                <span class="color-circle-inner" id="customColorPreview"></span>
+                <input type="color" id="customColor" value="#66bb6a">
+            </label>
+            <label class="pause-toggle" style="margin:0;">
+                <input type="checkbox" id="customPlaytime"> Только в игре
+            </label>
+            <button class="primary small" id="addCustomBtn">+ Добавить</button>
+        </div>
+
+        <div class="settings-section-title">Прочее и перенос</div>
+        <div class="settings-row">
+            <span class="settings-label">Название приложения</span>
+            <input type="text" id="titleInput" maxlength="40" style="min-width:180px;">
+        </div>
+        <div class="settings-row">
+            <span class="settings-label">Показывать приветствие при запуске</span>
+            <label class="switch"><input type="checkbox" id="welcomeToggle" checked><span class="slider"></span></label>
+        </div>
+        <div class="settings-row">
+            <span class="settings-label">Скачать / Экспорт</span>
+            <div class="inline-group">
+                <button class="small" id="showWelcomeBtn">Приветствие</button>
+                <button class="small" id="downloadHtmlBtn">Скачать HTML</button>
+                <button class="small" id="exportSettingsBtn">Экспорт</button>
+                <button class="small" id="importSettingsBtn">Импорт</button>
+                <input type="file" id="importFileInput" accept="application/json" style="display:none">
+            </div>
+        </div>
+    </div>
+
+    <div id="timers"></div>
+</div>
+
+<div class="toast" id="toast"><img id="toast-icon" alt=""><span id="toast-text"></span></div>
+
+<div class="modal-overlay" id="welcomeModal">
+    <div class="modal">
+        <h2>
+            <span class="title-icon" style="width:24px;height:24px;">
+                <svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="128" height="128" rx="28" fill="#1e1e1e"/>
+                    <polygon points="64,22 100,43 100,85 64,106 28,85 28,43" fill="#ffb74d"/>
+                    <circle cx="64" cy="64" r="22" fill="#1e1e1e"/>
+                    <path d="M64 50 V64 L74 70" stroke="#ffb74d" stroke-width="5" stroke-linecap="round" fill="none"/>
+                </svg>
+            </span>
+            Добро пожаловать в BSS Timer!
+        </h2>
+        <ul>
+            <li>Отслеживание событий Bee Swarm Simulator с точными таймерами.</li>
+            <li>Вкладки по категориям + «Избранные» (звёздочка на карточке).</li>
+            <li>Модификаторы боссов: Gifted Vicious Bee (−15%) × Monster Respawn (Stick Bug Amulet, %).</li>
+            <li>Wealth Clock, Playtime-таймеры, свои таймеры и 14 плавных мелодий.</li>
+            <li>Поиск с очисткой (Esc), экспорт/импорт и скачивание HTML с настройками.</li>
+        </ul>
+        <div class="modal-actions">
+            <button class="primary" id="closeWelcomeBtn">Понятно, начать!</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(() => {
+    'use strict';
+
+    const svg = c => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' + c + '</svg>'
+    );
+
+    const ICONS = {
+        stockings: svg('<defs><linearGradient id="st-brick" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#c62828"/><stop offset="100%" stop-color="#7f0000"/></linearGradient><radialGradient id="st-fire" cx="50%" cy="80%" r="55%"><stop offset="0%" stop-color="#fff59d"/><stop offset="50%" stop-color="#ff9800"/><stop offset="100%" stop-color="#d84315" stop-opacity="0"/></radialGradient></defs><ellipse cx="32" cy="57" rx="28" ry="5" fill="#d32f2f"/><ellipse cx="32" cy="56" rx="22" ry="3.5" fill="#fff"/><rect x="9" y="14" width="46" height="41" rx="2" fill="url(#st-brick)" stroke="#4e0000" stroke-width="1.5"/><rect x="19" y="25" width="26" height="29" rx="12" fill="#1a1a1a"/><ellipse cx="32" cy="45" rx="11" ry="12" fill="url(#st-fire)"/><path d="M27 51 Q32 34 37 51 Z" fill="#ffca28"/><path d="M29 52 Q32 41 35 52 Z" fill="#fff9c4"/><rect x="6" y="10" width="52" height="6" rx="2" fill="#8d6e63" stroke="#4e342e" stroke-width="1.2"/><path d="M6 10 Q16 14 24 10 Q34 15 44 10 Q52 14 58 10 L58 12 L6 12 Z" fill="#fff"/><g transform="translate(13,15)"><path d="M2 0 H9 V10 C9 14 3 15 1 12 C-1 9 2 7 2 7 Z" fill="#e53935" stroke="#7f0000" stroke-width="1"/><rect x="1" y="0" width="9" height="3.5" rx="1" fill="#fff"/></g><g transform="translate(27.5,15)"><path d="M2 0 H9 V12 C9 16 3 17 1 14 C-1 11 2 9 2 9 Z" fill="#43a047" stroke="#1b5e20" stroke-width="1"/><rect x="1" y="0" width="9" height="3.5" rx="1" fill="#fff"/></g><g transform="translate(42,15)"><path d="M2 0 H9 V10 C9 14 3 15 1 12 C-1 9 2 7 2 7 Z" fill="#e53935" stroke="#7f0000" stroke-width="1"/><rect x="1" y="0" width="9" height="3.5" rx="1" fill="#fff"/></g>'),
+        snowbear: svg('<defs><radialGradient id="sb-snow" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#ffffff"/><stop offset="70%" stop-color="#e3f2fd"/><stop offset="100%" stop-color="#90caf9"/></radialGradient></defs><ellipse cx="32" cy="58" rx="22" ry="4.5" fill="#1565c0" opacity="0.5"/><circle cx="32" cy="45" r="13" fill="url(#sb-snow)" stroke="#90caf9" stroke-width="1.2"/><circle cx="32" cy="29" r="10" fill="url(#sb-snow)" stroke="#90caf9" stroke-width="1.2"/><path d="M23 35 Q32 39 41 35 L43 39 Q32 43 21 39 Z" fill="#d32f2f"/><rect x="35" y="37" width="4" height="10" rx="1" fill="#b71c1c"/><circle cx="24" cy="12" r="3.5" fill="url(#sb-snow)" stroke="#90caf9" stroke-width="1"/><circle cx="40" cy="12" r="3.5" fill="url(#sb-snow)" stroke="#90caf9" stroke-width="1"/><circle cx="32" cy="17" r="8.5" fill="url(#sb-snow)" stroke="#90caf9" stroke-width="1.2"/><rect x="24" y="3" width="16" height="8" rx="1.5" fill="#263238"/><rect x="20" y="10" width="24" height="2.5" rx="1" fill="#263238"/><rect x="24" y="8" width="16" height="2" fill="#d32f2f"/><circle cx="29" cy="15.5" r="1.5" fill="#111"/><circle cx="35" cy="15.5" r="1.5" fill="#111"/><polygon points="32,17 40,19 32,20.5" fill="#ff6d00"/><circle cx="32" cy="42" r="1.6" fill="#263238"/><circle cx="32" cy="48" r="1.6" fill="#263238"/><path d="M22 28 L10 20 M14 23 L11 17 M42 28 L54 20 M50 23 L53 17" stroke="#5d4037" stroke-width="2.5" stroke-linecap="round"/>'),
+        gingerbread: svg('<defs><linearGradient id="gb-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a15c38"/><stop offset="100%" stop-color="#6d381c"/></linearGradient><linearGradient id="gb-roof" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#d84315"/><stop offset="100%" stop-color="#8d2408"/></linearGradient></defs><ellipse cx="32" cy="58" rx="27" ry="4.5" fill="#e0f7fa"/><rect x="13" y="29" width="38" height="27" rx="2" fill="url(#gb-wall)" stroke="#4e2612" stroke-width="1.5"/><polygon points="8,31 32,11 56,31" fill="url(#gb-roof)" stroke="#4e2612" stroke-width="1.5"/><path d="M8 31 Q14 36 20 31 Q26 36 32 31 Q38 36 44 31 Q50 36 56 31 L32 11 Z" fill="#fff" opacity="0.92"/><rect x="26" y="38" width="12" height="18" rx="6" fill="#4e2612" stroke="#fff" stroke-width="1.5"/><circle cx="35" cy="48" r="1.3" fill="#ffca28"/><rect x="16" y="36" width="7" height="7" rx="1.5" fill="#ffeb3b" stroke="#fff" stroke-width="1.2"/><rect x="41" y="36" width="7" height="7" rx="1.5" fill="#ffeb3b" stroke="#fff" stroke-width="1.2"/><circle cx="32" cy="22" r="3.5" fill="#e53935" stroke="#fff" stroke-width="1.2"/><circle cx="11" cy="45" r="3.5" fill="#d79b5b"/><rect x="8.5" y="48" width="5" height="7" rx="2" fill="#d79b5b"/><circle cx="11" cy="44.5" r="0.8" fill="#fff"/><circle cx="11" cy="50" r="0.9" fill="#e53935"/><circle cx="11" cy="53" r="0.9" fill="#43a047"/>'),
+        feast: svg('<defs><linearGradient id="fs-turkey" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e69138"/><stop offset="100%" stop-color="#9c4a12"/></linearGradient></defs><rect x="11" y="37" width="42" height="19" rx="2" fill="#b71c1c"/><path d="M9 35 H55 L52 44 Q46 40 40 44 Q32 40 24 44 Q18 40 12 44 Z" fill="#fff"/><ellipse cx="32" cy="34" rx="21" ry="5.5" fill="#eceff1" stroke="#b0bec5" stroke-width="1.2"/><path d="M18 32 C18 18 46 18 46 32 Z" fill="url(#fs-turkey)" stroke="#6d320a" stroke-width="1.2"/><path d="M42 25 L50 18 L52 21 L44 28 Z" fill="#d87a28"/><circle cx="51" cy="19" r="2.2" fill="#fff"/><circle cx="21" cy="32" r="3.2" fill="#e53935"/><circle cx="27" cy="33" r="3" fill="#ffca28"/><circle cx="38" cy="33" r="3.2" fill="#43a047"/><circle cx="43" cy="31" r="2.8" fill="#8e24aa"/><path d="M26 15 Q24 11 26 7 M33 13 Q35 9 33 5" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity="0.65" fill="none"/>'),
+        samovar: svg('<defs><linearGradient id="sm-gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#f57f17"/><stop offset="35%" stop-color="#ffe082"/><stop offset="70%" stop-color="#ffb300"/><stop offset="100%" stop-color="#e65100"/></linearGradient></defs><ellipse cx="32" cy="58" rx="18" ry="4" fill="#5d4037"/><rect x="22" y="51" width="20" height="6" rx="1.5" fill="url(#sm-gold)" stroke="#8d4004" stroke-width="1"/><path d="M18 25 C11 25 11 45 18 45" stroke="#ffb300" stroke-width="3.2" fill="none"/><path d="M46 25 C53 25 53 45 46 45" stroke="#ffb300" stroke-width="3.2" fill="none"/><path d="M20 21 H44 L47 36 C47 46 40 51 32 51 C24 51 17 46 17 36 Z" fill="url(#sm-gold)" stroke="#8d4004" stroke-width="1.3"/><path d="M22 17 H42 L44 21 H20 Z" fill="#ffd54f" stroke="#8d4004" stroke-width="1"/><ellipse cx="32" cy="11" rx="7" ry="5.5" fill="url(#sm-gold)" stroke="#8d4004" stroke-width="1.1"/><circle cx="32" cy="4.5" r="2.2" fill="#ffe082" stroke="#8d4004" stroke-width="1"/><rect x="30" y="38" width="4" height="5" fill="#8d4004"/><path d="M32 40 H41 V43 H32 Z" fill="#d84315"/><circle cx="41" cy="41.5" r="2" fill="#ffe082"/>'),
+        snowmachine: svg('<defs><linearGradient id="sn-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#29b6f6"/><stop offset="100%" stop-color="#01579b"/></linearGradient></defs><rect x="8" y="44" width="48" height="10" rx="3" fill="#37474f" stroke="#102027" stroke-width="1.3"/><circle cx="16" cy="49" r="3" fill="#90a4ae"/><circle cx="32" cy="49" r="3" fill="#90a4ae"/><circle cx="48" cy="49" r="3" fill="#90a4ae"/><rect x="11" y="21" width="33" height="23" rx="4" fill="url(#sn-blue)" stroke="#01579b" stroke-width="1.4"/><polygon points="44,24 57,18 57,40 44,35" fill="#81d4fa" stroke="#0277bd" stroke-width="1.3"/><polygon points="18,21 23,11 33,11 38,21" fill="#b3e5fc" stroke="#0277bd" stroke-width="1.2"/><circle cx="28" cy="8" r="3.5" fill="#00e676" stroke="#1b5e20" stroke-width="1.2"/><rect x="16" y="26" width="16" height="12" rx="2" fill="#e1f5fe"/><path d="M24 28 V36 M20 30 L28 34 M28 30 L20 34" stroke="#0288d1" stroke-width="1.5" stroke-linecap="round"/><circle cx="60" cy="23" r="1.8" fill="#fff"/><circle cx="61" cy="31" r="2.2" fill="#fff"/><circle cx="59" cy="37" r="1.5" fill="#fff"/>'),
+        candles: svg('<defs><radialGradient id="cn-glow" cx="50%" cy="30%" r="55%"><stop offset="0%" stop-color="#fff59d" stop-opacity="0.7"/><stop offset="100%" stop-color="#ff9800" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="24" r="26" fill="url(#cn-glow)"/><ellipse cx="32" cy="56" rx="24" ry="5" fill="#ffb300" stroke="#8d4004" stroke-width="1.2"/><rect x="12" y="29" width="11" height="25" rx="2" fill="#d32f2f" stroke="#7f0000" stroke-width="1.2"/><path d="M12 29 H23 V34 Q20 37 18 33 Q15 38 12 33 Z" fill="#ffcdd2"/><rect x="26.5" y="19" width="11" height="35" rx="2" fill="#ffb300" stroke="#8d4004" stroke-width="1.2"/><path d="M26.5 19 H37.5 V25 Q34 29 32 24 Q29 28 26.5 24 Z" fill="#fff8e1"/><rect x="41" y="26" width="11" height="28" rx="2" fill="#2e7d32" stroke="#1b5e20" stroke-width="1.2"/><path d="M41 26 H52 V31 Q49 34 46.5 30 Q44 35 41 30 Z" fill="#c8e6c9"/><path d="M17.5 25 Q14 19 17.5 14 Q21 19 17.5 25 Z" fill="#ffeb3b"/><path d="M32 15 Q27.5 8 32 2 Q36.5 8 32 15 Z" fill="#ffeb3b"/><path d="M46.5 22 Q43 16 46.5 11 Q50 16 46.5 22 Z" fill="#ffeb3b"/>'),
+        lidart: svg('<defs><radialGradient id="la-gold" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fff59d"/><stop offset="60%" stop-color="#fbc02d"/><stop offset="100%" stop-color="#e65100"/></radialGradient></defs><ellipse cx="32" cy="58" rx="22" ry="4.5" fill="#b71c1c"/><ellipse cx="32" cy="56" rx="18" ry="3.5" fill="#fff"/><ellipse cx="32" cy="46" rx="16" ry="5" fill="#cfd8dc" stroke="#90a4ae" stroke-width="1.2"/><ellipse cx="32" cy="43" rx="15" ry="4.5" fill="#eceff1"/><circle cx="32" cy="30" r="15" fill="url(#la-gold)" stroke="#8d4004" stroke-width="1.3"/><circle cx="32" cy="30" r="10" fill="#ffd54f" stroke="#e65100" stroke-width="1"/><path d="M25 29 L29 29 M35 29 L39 29 M26 35 Q32 39 38 35" stroke="#4e342e" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="19" cy="19" r="4.5" fill="#c88a2b" stroke="#8d4004" stroke-width="1"/><circle cx="45" cy="19" r="4.5" fill="#c88a2b" stroke="#8d4004" stroke-width="1"/>'),
+        crab: svg('<defs><radialGradient id="cr-g" cx="40%" cy="35%"><stop offset="0%" stop-color="#ff5252"/><stop offset="65%" stop-color="#d32f2f"/><stop offset="100%" stop-color="#7f0000"/></radialGradient></defs><ellipse cx="32" cy="54" rx="23" ry="6" fill="#5d4037"/><ellipse cx="32" cy="51" rx="18" ry="4.5" fill="#fff"/><path d="M14 44 L6 52 M16 48 L8 56 M50 44 L58 52 M48 48 L56 56" stroke="#b71c1c" stroke-width="3" stroke-linecap="round"/><ellipse cx="32" cy="39" rx="17" ry="12" fill="url(#cr-g)" stroke="#5c0000" stroke-width="1.3"/><path d="M15 34 Q8 26 12 20 Q16 24 19 28 Q14 30 15 34 Z" fill="#e53935" stroke="#5c0000" stroke-width="1.2"/><path d="M49 34 Q56 26 52 20 Q48 24 45 28 Q50 30 49 34 Z" fill="#e53935" stroke="#5c0000" stroke-width="1.2"/><circle cx="25" cy="35" r="3.5" fill="#fff"/><circle cx="39" cy="35" r="3.5" fill="#fff"/><circle cx="25" cy="35" r="1.8" fill="#111"/><circle cx="39" cy="35" r="1.8" fill="#111"/><path d="M27 43 Q32 46 37 43" stroke="#5c0000" stroke-width="1.8" fill="none" stroke-linecap="round"/>'),
+        snail: svg('<defs><linearGradient id="sn-sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#8d6e63"/><stop offset="100%" stop-color="#3e2723"/></linearGradient></defs><ellipse cx="32" cy="55" rx="26" ry="5.5" fill="#2e7d32"/><path d="M12 52 Q12 43 24 44 L48 44 Q55 44 55 50 Q55 54 46 54 L18 54 Q12 54 12 52 Z" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.2"/><circle cx="32" cy="33" r="16" fill="url(#sn-sh)" stroke="#271611" stroke-width="1.4"/><path d="M32 33 m-11 0 a11 11 0 1 0 22 0 a8 8 0 1 0 -16 0 a4 4 0 1 0 8 0" fill="none" stroke="#d7ccc8" stroke-width="2.2" stroke-linecap="round"/><path d="M48 44 L51 34 M52 45 L56 36" stroke="#81c784" stroke-width="2" stroke-linecap="round"/><circle cx="51" cy="33" r="2.2" fill="#fff"/><circle cx="56" cy="35" r="2.2" fill="#fff"/><circle cx="51" cy="33" r="1" fill="#111"/><circle cx="56" cy="35" r="1" fill="#111"/>'),
+        beetle: svg('<defs><radialGradient id="kb-r" cx="35%" cy="30%"><stop offset="0%" stop-color="#ff5252"/><stop offset="65%" stop-color="#c62828"/><stop offset="100%" stop-color="#6d0000"/></radialGradient></defs><path d="M18 28 L8 20 M16 37 L6 37 M18 46 L9 54 M46 28 L56 20 M48 37 L58 37 M46 46 L55 54" stroke="#212121" stroke-width="3" stroke-linecap="round"/><ellipse cx="32" cy="38" rx="16" ry="18" fill="url(#kb-r)" stroke="#3e0000" stroke-width="1.4"/><path d="M16 36 Q32 32 48 36 L47 45 Q32 56 17 45 Z" fill="#212121" opacity="0.88"/><line x1="32" y1="34" x2="32" y2="55" stroke="#ff5252" stroke-width="1.5"/><path d="M25 22 Q20 11 27 8 M39 22 Q44 11 37 8" stroke="#b71c1c" stroke-width="3.2" fill="none" stroke-linecap="round"/><circle cx="26" cy="24" r="2.4" fill="#ffeb3b"/><circle cx="38" cy="24" r="2.4" fill="#ffeb3b"/>'),
+        honeystorm: svg('<defs><radialGradient id="hs-g"><stop offset="0%" stop-color="#fff9c4"/><stop offset="55%" stop-color="#ffb300"/><stop offset="100%" stop-color="#ff6f00" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="28" fill="url(#hs-g)"/><path d="M16 28 Q16 20 24 20 Q28 14 36 15 Q44 16 46 23 Q52 24 51 31 Q50 36 43 36 L20 36 Q14 36 16 28 Z" fill="#ffe082" stroke="#ffa000" stroke-width="1.2"/><path d="M22 39 C22 39 19 44 22 46 C25 48 25 43 22 39 Z" fill="#ffb300"/><path d="M32 42 C32 42 29 48 32 50 C35 52 35 46 32 42 Z" fill="#ffca28"/><path d="M42 39 C42 39 39 44 42 46 C45 48 45 43 42 39 Z" fill="#ffb300"/><polygon points="33,24 27,34 32,34 29,43 38,32 33,32" fill="#fffde7" stroke="#f57f17" stroke-width="0.8"/>'),
+        meteor: svg('<defs><linearGradient id="mt-t" x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stop-color="#ab47bc" stop-opacity="0"/><stop offset="50%" stop-color="#ff7043"/><stop offset="100%" stop-color="#ffee58"/></linearGradient><radialGradient id="mt-c" cx="40%" cy="40%"><stop offset="0%" stop-color="#fff9c4"/><stop offset="50%" stop-color="#ff5722"/><stop offset="100%" stop-color="#8e24aa"/></radialGradient></defs><polygon points="8,56 38,16 48,26" fill="url(#mt-t)"/><path d="M14 42 L32 20 M24 52 L44 32" stroke="#ce93d8" stroke-width="2" stroke-linecap="round"/><circle cx="43" cy="21" r="11" fill="url(#mt-c)" stroke="#4a148c" stroke-width="1.2"/><circle cx="40" cy="18" r="3" fill="#fff" opacity="0.8"/>'),
+        robo: svg('<defs><linearGradient id="rb-m" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#cfd8dc"/><stop offset="100%" stop-color="#607d8b"/></linearGradient></defs><line x1="32" y1="15" x2="32" y2="7" stroke="#90a4ae" stroke-width="2.5"/><circle cx="32" cy="6" r="3" fill="#ff5252"/><polygon points="22,16 32,6 42,16" fill="#ab47bc" stroke="#4a148c" stroke-width="1"/><rect x="14" y="16" width="36" height="32" rx="6" fill="url(#rb-m)" stroke="#263238" stroke-width="1.4"/><rect x="19" y="21" width="26" height="14" rx="3" fill="#102027"/><circle cx="26" cy="28" r="3.2" fill="#00e676"/><circle cx="38" cy="28" r="3.2" fill="#00e676"/><rect x="22" y="39" width="20" height="4" rx="1.5" fill="#263238"/><path d="M26 39 v4 M32 39 v4 M38 39 v4" stroke="#00e5ff" stroke-width="1.2"/>'),
+        commando: svg('<defs><radialGradient id="cm-y" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fff176"/><stop offset="100%" stop-color="#f9a825"/></radialGradient></defs><ellipse cx="32" cy="57" rx="18" ry="4" fill="#000" opacity="0.35"/><ellipse cx="32" cy="39" rx="16" ry="15" fill="url(#cm-y)" stroke="#e65100" stroke-width="1.4"/><circle cx="32" cy="22" r="10.5" fill="url(#cm-y)" stroke="#e65100" stroke-width="1.4"/><path d="M18 19 Q32 6 46 19 L46 23 Q32 18 18 23 Z" fill="#37474f" stroke="#102027" stroke-width="1.2"/><circle cx="32" cy="11" r="2.5" fill="#ef5350"/><circle cx="27.5" cy="23" r="1.7" fill="#111"/><circle cx="36.5" cy="23" r="1.7" fill="#111"/><polygon points="32,25 28,30 36,30" fill="#ff6d00"/><path d="M24 38 L32 42 L40 38" stroke="#e65100" stroke-width="1.5" fill="none"/>'),
+        tunnel: svg('<defs><linearGradient id="tn-brown" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a1887f"/><stop offset="100%" stop-color="#4e342e"/></linearGradient></defs><ellipse cx="32" cy="57" rx="22" ry="4.5" fill="#212121" opacity="0.5"/><circle cx="32" cy="44" r="14" fill="url(#tn-brown)" stroke="#3e2723" stroke-width="1.4"/><circle cx="32" cy="27" r="10.5" fill="url(#tn-brown)" stroke="#3e2723" stroke-width="1.4"/><circle cx="22" cy="15" r="4" fill="#8d6e63" stroke="#3e2723" stroke-width="1"/><circle cx="42" cy="15" r="4" fill="#8d6e63" stroke="#3e2723" stroke-width="1"/><path d="M22 14 Q32 4 42 14 Z" fill="#ffb300" stroke="#8d4004" stroke-width="1.2"/><circle cx="28" cy="25" r="1.6" fill="#111"/><circle cx="36" cy="25" r="1.6" fill="#111"/><circle cx="32" cy="30" r="4" fill="#5d4037"/><ellipse cx="32" cy="30" rx="2.5" ry="1.8" fill="#212121"/>'),
+        mm_basic: svg('<defs><linearGradient id="mc-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#29b6f6"/><stop offset="100%" stop-color="#0d47a1"/></linearGradient></defs><rect x="8" y="12" width="22" height="30" rx="3" fill="#fff" stroke="#b0bec5" stroke-width="1.4" transform="rotate(-10 19 27)"/><text x="14" y="32" font-size="16" font-weight="900" fill="#1976d2" transform="rotate(-10 19 27)">?</text><rect x="34" y="12" width="22" height="30" rx="3" fill="#fff" stroke="#b0bec5" stroke-width="1.4" transform="rotate(10 45 27)"/><text x="40" y="32" font-size="16" font-weight="900" fill="#1976d2" transform="rotate(10 45 27)">?</text><rect x="21" y="24" width="22" height="30" rx="3" fill="url(#mc-bg)" stroke="#0d47a1" stroke-width="1.4"/><text x="27" y="44" font-size="16" font-weight="900" fill="#fff">?</text>'),
+        mm_mega: svg('<defs><linearGradient id="mm-mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ab47bc"/><stop offset="100%" stop-color="#6a1b9a"/></linearGradient></defs><rect x="6" y="16" width="20" height="28" rx="3" fill="#f3e5f5" stroke="#ce93d8" stroke-width="1.4" transform="rotate(-16 16 30)"/><rect x="38" y="16" width="20" height="28" rx="3" fill="#f3e5f5" stroke="#ce93d8" stroke-width="1.4" transform="rotate(16 48 30)"/><rect x="16" y="10" width="32" height="42" rx="4" fill="url(#mm-mg)" stroke="#4a148c" stroke-width="1.6"/><text x="26" y="38" font-size="22" font-weight="900" fill="#ffeb3b">?</text><path d="M32 6 L34 10 L38 10 L35 13 L36 17 L32 14 L28 17 L29 13 L26 10 L30 10 Z" fill="#ffd54f"/>'),
+        mm_night: svg('<defs><linearGradient id="mm-nt" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1a237e"/><stop offset="100%" stop-color="#0d1333"/></linearGradient></defs><rect x="8" y="12" width="22" height="30" rx="3" fill="#1e293b" stroke="#5c6bc0" stroke-width="1.5" transform="rotate(-8 19 27)"/><rect x="34" y="12" width="22" height="30" rx="3" fill="#1e293b" stroke="#5c6bc0" stroke-width="1.5" transform="rotate(8 45 27)"/><rect x="20" y="22" width="24" height="32" rx="4" fill="url(#mm-nt)" stroke="#7986cb" stroke-width="1.6"/><path d="M38 32 A6 6 0 1 0 40 40 A4.5 4.5 0 1 1 38 32 Z" fill="#ffe082"/><circle cx="26" cy="30" r="1.3" fill="#fff"/><circle cx="28" cy="42" r="1.1" fill="#fff"/>'),
+        mm_extreme: svg('<defs><linearGradient id="mm-ex" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff5722"/><stop offset="50%" stop-color="#b71c1c"/><stop offset="100%" stop-color="#4a0000"/></linearGradient></defs><polygon points="10,16 26,8 30,16 18,26" fill="#ff7043" stroke="#bf360c" stroke-width="1.2"/><polygon points="54,16 38,8 34,16 46,26" fill="#ff7043" stroke="#bf360c" stroke-width="1.2"/><rect x="16" y="14" width="32" height="42" rx="4" fill="url(#mm-ex)" stroke="#ffeb3b" stroke-width="1.8"/><text x="25" y="42" font-size="24" font-weight="900" fill="#ffeb3b">!</text><path d="M22 20 L42 48 M42 20 L22 48" stroke="#ffca28" stroke-width="1.5" opacity="0.4"/>'),
+        mm_winter: svg('<defs><linearGradient id="mm-wt" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e1f5fe"/><stop offset="100%" stop-color="#4fc3f7"/></linearGradient></defs><rect x="8" y="14" width="22" height="30" rx="3" fill="#fff" stroke="#81d4fa" stroke-width="1.5" transform="rotate(-10 19 28)"/><rect x="34" y="14" width="22" height="30" rx="3" fill="#fff" stroke="#81d4fa" stroke-width="1.5" transform="rotate(10 45 28)"/><rect x="19" y="20" width="26" height="34" rx="4" fill="url(#mm-wt)" stroke="#0288d1" stroke-width="1.6"/><path d="M32 25 V45 M24 31 L40 39 M40 31 L24 39" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="32" cy="35" r="4" fill="#fff"/>'),
+        ant_pass: svg('<defs><linearGradient id="ap-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#81c784"/><stop offset="100%" stop-color="#2e7d32"/></linearGradient></defs><rect x="10" y="14" width="44" height="36" rx="6" fill="url(#ap-g)" stroke="#1b5e20" stroke-width="1.6"/><rect x="16" y="20" width="32" height="24" rx="3" fill="#e8f5e9" opacity="0.9"/><ellipse cx="32" cy="35" rx="7" ry="5" fill="#3e2723"/><circle cx="32" cy="28" r="4" fill="#4e342e"/><path d="M27 29 L21 25 M37 29 L43 25 M28 37 L22 40 M36 37 L42 40" stroke="#3e2723" stroke-width="2" stroke-linecap="round"/>'),
+        robopass: svg('<rect x="14" y="10" width="36" height="44" rx="6" fill="#1e88e5" stroke="#0d47a1" stroke-width="1.5"/><rect x="19" y="16" width="26" height="15" rx="3" fill="#0d1b2a"/><circle cx="26" cy="23" r="3" fill="#40c4ff"/><circle cx="38" cy="23" r="3" fill="#40c4ff"/><rect x="20" y="36" width="24" height="11" rx="2" fill="#bbdefb"/><path d="M24 41 h16" stroke="#0d47a1" stroke-width="2.5" stroke-linecap="round"/>'),
+        royaljelly: svg('<rect x="21" y="10" width="22" height="7" rx="2" fill="#ffb300" stroke="#8d4004" stroke-width="1.2"/><rect x="17" y="17" width="30" height="36" rx="7" fill="#8e24aa" stroke="#4a148c" stroke-width="1.4"/><path d="M18 25 Q25 29 32 25 Q39 29 46 25 L46 46 Q46 52 39 52 L25 52 Q18 52 18 46 Z" fill="#ce93d8" opacity="0.45"/><polygon points="32,27 34.5,33 41,33.5 36,38 37.5,44 32,40.5 26.5,44 28,38 23,33.5 29.5,33" fill="#ffd54f" stroke="#f57f17" stroke-width="1"/>'),
+        glue: svg('<polygon points="27,7 37,7 35,16 29,16" fill="#ff7043" stroke="#bf360c" stroke-width="1.2"/><rect x="24" y="15" width="16" height="5" rx="1.5" fill="#ffb300"/><rect x="18" y="20" width="28" height="34" rx="6" fill="#f5f5f5" stroke="#90a4ae" stroke-width="1.4"/><rect x="21" y="26" width="22" height="18" rx="3" fill="#ff9800"/><circle cx="32" cy="35" r="5" fill="#fff3e0"/>'),
+        sprout: svg('<defs><radialGradient id="sp-glow" cx="50%" cy="40%" r="50%"><stop offset="0%" stop-color="#b9f6ca" stop-opacity="0.8"/><stop offset="100%" stop-color="#00c853" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="28" r="24" fill="url(#sp-glow)"/><ellipse cx="32" cy="54" rx="20" ry="6" fill="#4e342e" stroke="#2d1a11" stroke-width="1.4"/><ellipse cx="32" cy="52" rx="14" ry="3.5" fill="#6d4c41"/><path d="M32 52 Q32 34 32 20" stroke="#43a047" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M32 34 Q22 24 12 28 Q20 38 32 34 Z" fill="#66bb6a" stroke="#2e7d32" stroke-width="1.2"/><path d="M32 28 Q42 18 52 22 Q44 32 32 28 Z" fill="#81c784" stroke="#2e7d32" stroke-width="1.2"/><circle cx="32" cy="18" r="4" fill="#fff59d"/>'),
+        stickbug: svg('<defs><linearGradient id="sk-br" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a1887f"/><stop offset="100%" stop-color="#4e342e"/></linearGradient></defs><path d="M14 54 L26 24 L34 38 L44 18 L50 54" stroke="url(#sk-br)" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 24 L20 14 M44 18 L50 10" stroke="#8d6e63" stroke-width="2" stroke-linecap="round"/><circle cx="44" cy="16" r="5" fill="#ffd54f" stroke="#f57f17" stroke-width="1.2"/><circle cx="20" cy="12" r="3.5" fill="#81c784"/><ellipse cx="14" cy="54" rx="4" ry="2.5" fill="#6d4c41"/>'),
+        wealthclock: svg('<defs><radialGradient id="wc-g" cx="40%" cy="35%"><stop offset="0%" stop-color="#fff59d"/><stop offset="100%" stop-color="#f57f17"/></radialGradient></defs><circle cx="32" cy="34" r="22" fill="#5d4037" stroke="#3e2723" stroke-width="1.5"/><circle cx="32" cy="34" r="18" fill="url(#wc-g)" stroke="#8d4004" stroke-width="1.2"/><path d="M32 22 V34 L40 40" stroke="#3e2723" stroke-width="3" stroke-linecap="round" fill="none"/><circle cx="32" cy="34" r="2.5" fill="#3e2723"/><rect x="27" y="4" width="10" height="5" rx="2" fill="#8d6e63"/><circle cx="32" cy="58" r="3" fill="#ffb300" stroke="#8d4004" stroke-width="1"/>')
+    };
+
+    const CATEGORIES = [
+        { id:'all', label:'Все' },
+        { id:'favorites', label:'★ Избранные' },
+        { id:'beesmas', label:'Beesmas' },
+        { id:'bosses', label:'Боссы' },
+        { id:'memory', label:'Memory Match' },
+        { id:'world', label:'Классические события' },
+        { id:'challenges', label:'Челленджи' },
+        { id:'dispensers', label:'Диспенсеры' }
+    ];
+
+    const BASE_TIMERS = [
+        { id:'stockings', name:'Stockings', cat:'beesmas', icon:ICONS.stockings, duration:60*60*1000 },
+        { id:'snowbear', name:'Snowbear', cat:'beesmas', icon:ICONS.snowbear, duration:60*60*1000 },
+        { id:'gingerbread', name:'Gingerbread House', cat:'beesmas', icon:ICONS.gingerbread, duration:120*60*1000, isPlaytime:true },
+        { id:'feast', name:'Beesmas Feast', cat:'beesmas', icon:ICONS.feast, duration:90*60*1000 },
+        { id:'samovar', name:'Samovar', cat:'beesmas', icon:ICONS.samovar, duration:6*60*60*1000 },
+        { id:'snowmachine', name:'Snow Machine', cat:'beesmas', icon:ICONS.snowmachine, duration:2*60*60*1000 },
+        { id:'candles', name:'Honeyday Candles', cat:'beesmas', icon:ICONS.candles, duration:4*60*60*1000 },
+        { id:'lidart', name:"Onett's Lid Art", cat:'beesmas', icon:ICONS.lidart, duration:8*60*60*1000 },
+        { id:'coconut', name:'Coconut Crab', cat:'bosses', icon:ICONS.crab, duration:8*60*60*1000 },
+        { id:'stump', name:'Stump Snail', cat:'bosses', icon:ICONS.snail, duration:8*60*60*1000 },
+        { id:'kingbeetle', name:'King Beetle', cat:'bosses', icon:ICONS.beetle, duration:4*60*60*1000 },
+        { id:'tunnelbear', name:'Tunnel Bear', cat:'bosses', icon:ICONS.tunnel, duration:48*60*60*1000 },
+        { id:'commando', name:'Commando Chick', cat:'bosses', icon:ICONS.commando, duration:30*60*1000 },
+        { id:'mm_basic', name:'Memory Match', cat:'memory', icon:ICONS.mm_basic, duration:2*60*60*1000 },
+        { id:'mm_mega', name:'Mega Memory Match', cat:'memory', icon:ICONS.mm_mega, duration:4*60*60*1000 },
+        { id:'mm_night', name:'Night Memory Match', cat:'memory', icon:ICONS.mm_night, duration:8*60*60*1000 },
+        { id:'mm_extreme', name:'Extreme Memory Match', cat:'memory', icon:ICONS.mm_extreme, duration:8*60*60*1000 },
+        { id:'mm_winter', name:'Winter Memory Match', cat:'memory', icon:ICONS.mm_winter, duration:4*60*60*1000 },
+        { id:'honeystorm', name:'Honeystorm', cat:'world', icon:ICONS.honeystorm, duration:4*60*60*1000 },
+        { id:'meteor', name:'Mythic Meteor Shower', cat:'world', icon:ICONS.meteor, duration:22*60*60*1000 },
+        { id:'robo_party', name:'Robo Party', cat:'world', icon:ICONS.robo, duration:3*60*60*1000 },
+        { id:'special_sprout', name:'Special Sprout', cat:'world', icon:ICONS.sprout, duration:16*60*60*1000 },
+        { id:'stickbug', name:'Stick Bug Challenge', cat:'challenges', icon:ICONS.stickbug, duration:36*60*60*1000 },
+        { id:'ant_pass', name:'Free Ant Pass', cat:'dispensers', icon:ICONS.ant_pass, duration:2*60*60*1000 },
+        { id:'robo_pass', name:'Free Robo Pass', cat:'dispensers', icon:ICONS.robopass, duration:22*60*60*1000 },
+        { id:'royal_jelly', name:'Free Royal Jelly', cat:'dispensers', icon:ICONS.royaljelly, duration:22*60*60*1000 },
+        { id:'glue', name:'Glue Dispenser', cat:'dispensers', icon:ICONS.glue, duration:22*60*60*1000 },
+        { id:'wealthclock', name:'Wealth Clock', cat:'dispensers', icon:ICONS.wealthclock, duration:60*60*1000 }
+    ];
+
+    const STORAGE_KEY = 'bssTimer_v17';
+    const SETTINGS_KEY = 'bssTimer_settings_v13';
+
+    let state = {};
+    let settings = {
+        title:'BSS Timer', theme:'dark', accent:'#ffb74d', accentCustom:false,
+        glass:false, background:'none', compact:false, fontScale:1,
+        cardShape:'rounded',
+        borderStyle:'solid', borderColorMode:'theme', borderColor:'#ffb74d',
+        giftedVicious:false,
+        amuletRespawn:false,
+        amuletRespawnPercent:8,
+        sound:true, soundType:'bell', volume:0.12, repeatSound:false,
+        welcomeEnabled:true,
+        pinned:{}, customTimers:[], activeTab:'all'
+    };
+
+    const cardRefs = new Map();
+    let timerMap = new Map();
+    let repeatTimer = null;
+    let notifyTimer = null;
+    let audioCtx = null;
+    let searchQuery = '';
+    let bgType = 'none', bgRaf = null, bgParticles = [], bgW = 0, bgH = 0;
+
+    const getAllTimers = () => [...BASE_TIMERS, ...(settings.customTimers || [])];
+    const rebuildMap = () => { timerMap = new Map(getAllTimers().map(t => [t.id, t])); };
+
+    // Мультипликативное перемножение бонусов респавна боссов
+    function getBossMultiplier() {
+        let mult = 1;
+        if (settings.giftedVicious) mult *= 0.85;
+        if (settings.amuletRespawn) {
+            const pct = Math.min(100, Math.max(0, Number(settings.amuletRespawnPercent) || 0));
+            mult *= (1 - pct / 100);
+        }
+        return Math.max(0.05, mult);
+    }
+
+    function getBossReductionPercent() {
+        return Math.round((1 - getBossMultiplier()) * 1000) / 10;
+    }
+
+    function getDuration(cfg) {
+        if (!cfg) return 0;
+        if (cfg.cat === 'bosses') {
+            return Math.max(1000, Math.round(cfg.duration * getBossMultiplier()));
+        }
+        return cfg.duration;
+    }
+
+    function updateRespawnBadge() {
+        const pct = getBossReductionPercent();
+        const formatted = Number.isInteger(pct) ? String(pct) : pct.toFixed(1).replace('.', ',');
+        const el = document.getElementById('totalRespawnReduction');
+        if (el) el.textContent = `Итого: −${formatted}%`;
+    }
+
+    function loadAll() {
+        let savedState = null, savedSettings = null;
+        try { savedState = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch {}
+        try { savedSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY)); } catch {}
+        if (!savedState && window.__BSS_INIT__?.state) savedState = window.__BSS_INIT__.state;
+        if (!savedSettings && window.__BSS_INIT__?.settings) savedSettings = window.__BSS_INIT__.settings;
+
+        state = savedState || {};
+        if (savedSettings) settings = Object.assign(settings, savedSettings);
+
+        if (!settings.pinned || typeof settings.pinned !== 'object') settings.pinned = {};
+        if (!Array.isArray(settings.customTimers)) settings.customTimers = [];
+        if (settings.amuletRespawnPercent == null) settings.amuletRespawnPercent = 8;
+
+        rebuildMap();
+        getAllTimers().forEach(t => {
+            const dur = getDuration(t);
+            if (!state[t.id]) {
+                state[t.id] = { endTime:null, remaining:dur, totalDuration:dur, isRunning:false, isPlaytimeActive:false, notified:false };
+            } else {
+                if (!state[t.id].totalDuration) state[t.id].totalDuration = dur;
+                if (state[t.id].remaining == null) state[t.id].remaining = dur;
+            }
+        });
+        if (window.__BSS_INIT__ && (!localStorage.getItem(STORAGE_KEY) || !localStorage.getItem(SETTINGS_KEY))) {
+            saveState(); saveSettings();
+        }
+    }
+    const saveState = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+
+    const hexToRgb = hex => {
+        const c = String(hex).replace('#','');
+        const full = c.length===3 ? c.split('').map(x=>x+x).join('') : c;
+        const n = parseInt(full,16);
+        return [(n>>16)&255, (n>>8)&255, n&255].join(', ');
+    };
+
+    const formatTime = ms => {
+        if (ms <= 0) return '00:00:00';
+        const s = Math.floor(ms/1000), h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+        return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+    };
+
+    const getRemaining = (cfg, st, now) => !st.isRunning ? getDuration(cfg) : (cfg.isPlaytime ? st.remaining : Math.max(0, st.endTime - now));
+
+    function startTimer(id) {
+        const cfg = timerMap.get(id); if (!cfg) return;
+        const st = state[id];
+        const dur = getDuration(cfg);
+        st.remaining = dur; st.totalDuration = dur; st.endTime = Date.now() + dur;
+        st.isRunning = true; st.notified = false; st.lastTick = null;
+        if (cfg.isPlaytime) st.isPlaytimeActive = true;
+        saveState(); updateCard(id); updateStats();
+    }
+    function resetTimer(id) {
+        const cfg = timerMap.get(id); if (!cfg) return;
+        const st = state[id];
+        const dur = getDuration(cfg);
+        st.endTime = null; st.remaining = dur; st.totalDuration = dur; st.isRunning = false;
+        st.notified = false; st.lastTick = null;
+        if (cfg.isPlaytime) st.isPlaytimeActive = false;
+        saveState(); updateCard(id); updateStats();
+    }
+
+    function applySettings() {
+        document.documentElement.setAttribute('data-theme', settings.theme);
+        document.body.classList.toggle('compact', !!settings.compact);
+        document.body.classList.toggle('glass-on', !!settings.glass);
+        document.documentElement.style.setProperty('--font-scale', settings.fontScale || 1);
+
+        let accentHex = settings.accent;
+        if (!settings.accentCustom) {
+            const map = { dark:'#ffb74d', amoled:'#ffb74d', midnight:'#38bdf8', forest:'#81c784', dracula:'#bd93f9', nord:'#88c0d0' };
+            accentHex = map[settings.theme] || '#ffb74d';
+            settings.accent = accentHex;
+        }
+        document.documentElement.style.setProperty('--accent', accentHex);
+        document.documentElement.style.setProperty('--accent-rgb', hexToRgb(accentHex));
+        document.getElementById('accentPicker').value = accentHex;
+        document.getElementById('accentCircleInner').style.background = accentHex;
+        document.querySelectorAll('#accentSwatches .swatch').forEach(s => {
+            s.classList.toggle('active', s.dataset.color.toLowerCase() === accentHex.toLowerCase());
+        });
+
+        document.body.classList.remove('shape-rounded','shape-sharp','shape-pill','border-glow');
+        const shape = settings.cardShape || 'rounded';
+        document.body.classList.add('shape-' + shape);
+
+        const bs = settings.borderStyle || 'solid';
+        document.documentElement.style.setProperty('--border-style', (bs === 'glow') ? 'solid' : bs);
+        document.documentElement.style.setProperty('--border-width', '1px');
+        if (bs === 'glow') document.body.classList.add('border-glow');
+
+        let bColor = 'var(--border)';
+        if (settings.borderColorMode === 'accent') bColor = accentHex;
+        else if (settings.borderColorMode === 'custom') bColor = settings.borderColor || '#ffb74d';
+        document.documentElement.style.setProperty('--border-color', bColor);
+        document.getElementById('borderCircleInner').style.background = bColor.startsWith('var') ? accentHex : bColor;
+
+        document.getElementById('titleText').textContent = settings.title || 'BSS Timer';
+        document.title = settings.title || 'BSS Timer';
+        document.getElementById('titleInput').value = settings.title || 'BSS Timer';
+        document.getElementById('compactToggle').checked = !!settings.compact;
+        document.getElementById('glassToggle').checked = !!settings.glass;
+        document.getElementById('bgSelect').value = settings.background || 'none';
+        document.getElementById('themeSelect').value = settings.theme;
+        document.getElementById('soundToggle').checked = settings.sound !== false;
+        document.getElementById('soundSelect').value = settings.soundType || 'bell';
+        document.getElementById('fontScaleRange').value = settings.fontScale || 1;
+        document.getElementById('volumeRange').value = settings.volume || 0.12;
+        document.getElementById('repeatSoundToggle').checked = !!settings.repeatSound;
+        document.getElementById('welcomeToggle').checked = settings.welcomeEnabled !== false;
+        document.getElementById('cardShapeSelect').value = shape;
+        document.getElementById('borderStyleSelect').value = bs;
+        document.getElementById('borderColorMode').value = settings.borderColorMode || 'theme';
+        document.getElementById('borderColorPicker').value = settings.borderColor || accentHex;
+        document.getElementById('giftedViciousToggle').checked = !!settings.giftedVicious;
+        document.getElementById('amuletRespawnToggle').checked = !!settings.amuletRespawn;
+        document.getElementById('amuletRespawnPercent').value = settings.amuletRespawnPercent ?? 8;
+
+        updateRespawnBadge();
+        startBackground(settings.background || 'none');
+    }
+
+    function buildTabs() {
+        const tabs = document.getElementById('tabs');
+        tabs.innerHTML = '';
+        CATEGORIES.forEach(c => {
+            const b = document.createElement('button');
+            b.className = `tab-btn${settings.activeTab === c.id ? ' active' : ''}`;
+            b.textContent = c.label;
+            b.onclick = () => { settings.activeTab = c.id; saveSettings(); buildTabs(); renderList(); };
+            tabs.appendChild(b);
+        });
+    }
+
+    function renderList() {
+        const container = document.getElementById('timers');
+        container.innerHTML = '';
+        cardRefs.clear();
+
+        let timers = getAllTimers().filter(t => {
+            if (settings.activeTab === 'all') {
+            } else if (settings.activeTab === 'favorites') {
+                if (!settings.pinned[t.id]) return false;
+            } else if (t.cat !== settings.activeTab) return false;
+            if (searchQuery && !t.name.toLowerCase().includes(searchQuery)) return false;
+            return true;
+        });
+        timers.sort((a,b) => (settings.pinned[b.id]?1:0) - (settings.pinned[a.id]?1:0));
+
+        const frag = document.createDocumentFragment();
+        timers.forEach(cfg => {
+            const pinned = !!settings.pinned[cfg.id];
+            const isCustom = cfg.custom === true;
+            const card = document.createElement('div');
+            card.className = 'timer-card';
+            card.id = `card-${cfg.id}`;
+
+            const iconHtml = typeof cfg.icon === 'string' && cfg.icon.startsWith('data:')
+                ? `<img class="timer-icon" src="${cfg.icon}" alt="${cfg.name}">`
+                : `<div class="timer-icon" style="border-color:${cfg.color||'var(--border)'}">${cfg.icon||'⏱'}</div>`;
+
+            card.innerHTML = `
+                <div class="card-header">
+                    ${iconHtml}
+                    <div class="timer-info">
+                        <div class="timer-name">${cfg.name}<span class="badge-ready">ГОТОВО</span>${cfg.isPlaytime?'<label class="pause-toggle"><input type="checkbox" id="play-'+cfg.id+'"> Играю</label>':''}</div>
+                        <div class="timer-time" id="time-${cfg.id}">Остановлен</div>
+                    </div>
+                    <div class="card-actions">
+                        <button class="pin-btn${pinned?' pinned':''}" id="pin-${cfg.id}" title="В избранное">★</button>
+                        ${isCustom?`<button class="delete-custom-btn" id="del-${cfg.id}">✕</button>`:''}
+                        <button class="primary" id="action-${cfg.id}">Запустить</button>
+                    </div>
+                </div>
+                <div class="progress-wrap"><div class="progress-fill" id="prog-${cfg.id}"></div></div>`;
+
+            frag.appendChild(card);
+            const refs = {
+                card,
+                timeEl: card.querySelector(`#time-${cfg.id}`),
+                progEl: card.querySelector(`#prog-${cfg.id}`),
+                actionBtn: card.querySelector(`#action-${cfg.id}`),
+                playCheck: cfg.isPlaytime ? card.querySelector(`#play-${cfg.id}`) : null,
+                pinBtn: card.querySelector(`#pin-${cfg.id}`)
+            };
+            cardRefs.set(cfg.id, refs);
+
+            refs.pinBtn.onclick = () => {
+                settings.pinned[cfg.id] = !settings.pinned[cfg.id];
+                saveSettings(); renderList();
+            };
+            if (isCustom) card.querySelector(`#del-${cfg.id}`).onclick = () => {
+                settings.customTimers = settings.customTimers.filter(t => t.id !== cfg.id);
+                delete state[cfg.id]; rebuildMap(); saveSettings(); saveState(); renderList();
+            };
+            refs.actionBtn.onclick = () => {
+                const st = state[cfg.id];
+                if (!st.isRunning) startTimer(cfg.id); else resetTimer(cfg.id);
+            };
+            if (cfg.isPlaytime && refs.playCheck) refs.playCheck.onchange = e => {
+                state[cfg.id].isPlaytimeActive = e.target.checked;
+                state[cfg.id].lastTick = e.target.checked ? Date.now() : null;
+                saveState(); updateCard(cfg.id);
+            };
+            updateCard(cfg.id);
+        });
+        container.appendChild(frag);
+        updateStats();
+    }
+
+    function updateCard(id) {
+        const cfg = timerMap.get(id);
+        const st = state[id], refs = cardRefs.get(id);
+        if (!cfg || !st || !refs) return;
+
+        const now = Date.now(), rem = getRemaining(cfg, st, now);
+        if (refs.playCheck) refs.playCheck.checked = !!st.isPlaytimeActive;
+
+        if (!st.isRunning) {
+            refs.card.classList.remove('ready');
+            refs.timeEl.classList.remove('ready');
+            if (refs.timeEl.textContent !== 'Остановлен') refs.timeEl.textContent = 'Остановлен';
+            refs.progEl.style.width = '0%';
+            if (refs.actionBtn.textContent !== 'Запустить') refs.actionBtn.textContent = 'Запустить';
+            refs.actionBtn.className = 'primary';
+            return;
+        }
+
+        const total = st.totalDuration || getDuration(cfg);
+        const ready = rem <= 0;
+        const pct = total > 0 ? Math.min(100, Math.max(0, ((total - rem) / total) * 100)) : 0;
+        const txt = ready ? 'Можно забирать!' : formatTime(rem);
+        if (refs.timeEl.textContent !== txt) refs.timeEl.textContent = txt;
+        refs.card.classList.toggle('ready', ready);
+        refs.timeEl.classList.toggle('ready', ready);
+        refs.progEl.style.width = `${ready ? 100 : pct}%`;
+
+        const btnTxt = ready ? 'Забрал' : 'Сбросить';
+        if (refs.actionBtn.textContent !== btnTxt) refs.actionBtn.textContent = btnTxt;
+        refs.actionBtn.className = ready ? 'claim-btn' : 'running';
+    }
+
+    function updateStats() {
+        let running = 0, ready = 0;
+        const now = Date.now();
+        getAllTimers().forEach(cfg => {
+            const st = state[cfg.id];
+            if (st?.isRunning) { running++; if (getRemaining(cfg, st, now) <= 0) ready++; }
+        });
+        const rEl = document.getElementById('statRunning');
+        const rdEl = document.getElementById('statReady');
+        if (rEl.textContent !== String(running)) rEl.textContent = running;
+        if (rdEl.textContent !== String(ready)) rdEl.textContent = ready;
+        const gb = document.getElementById('globalToggleBtn');
+        if (running > 0) { gb.textContent = '⟲ Сбросить все'; gb.className = 'running'; }
+        else { gb.textContent = '▶ Запустить все'; gb.className = 'primary'; }
+    }
+
+    function tick() {
+        const now = Date.now();
+        getAllTimers().forEach(cfg => {
+            const st = state[cfg.id];
+            if (!st?.isRunning) return;
+            if (cfg.isPlaytime) {
+                if (st.isPlaytimeActive) {
+                    if (!st.lastTick) st.lastTick = now;
+                    const delta = now - st.lastTick;
+                    if (delta > 0 && delta < 24*3600*1000) {
+                        st.remaining = Math.max(0, st.remaining - delta);
+                    }
+                    st.lastTick = now;
+                } else st.lastTick = null;
+            }
+            const rem = getRemaining(cfg, st, now);
+            if (rem <= 0 && !st.notified) {
+                st.notified = true; saveState(); showNotification(cfg);
+            }
+            updateCard(cfg.id);
+        });
+        updateStats();
+    }
+
+    function getAudioCtx() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+    }
+
+    function playSound() {
+        if (!settings.sound) return;
+        try {
+            const ctx = getAudioCtx();
+            const now = ctx.currentTime;
+            const vol = Number(settings.volume) || 0.12;
+            const type = settings.soundType || 'bell';
+
+            const note = (freq, start, dur, wave='sine', peak=vol, attack=0.06) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'lowpass'; filter.frequency.value = 2200;
+                osc.type = wave;
+                osc.frequency.setValueAtTime(freq, now + start);
+                gain.gain.setValueAtTime(0.0001, now + start);
+                gain.gain.linearRampToValueAtTime(peak, now + start + attack);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+                osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+                osc.start(now + start); osc.stop(now + start + dur + 0.08);
+            };
+
+            if (type === 'bell') {
+                note(659.25, 0, 1.3, 'sine', vol);
+                note(987.77, 0.06, 1.1, 'sine', vol * 0.35);
+            } else if (type === 'harp') {
+                [[523.25,0],[659.25,0.1],[783.99,0.2],[1046.5,0.3]].forEach(([f,t]) => note(f,t,0.95,'triangle',vol*0.8));
+            } else if (type === 'crystal') {
+                [[1046.5,0],[1318.5,0.08],[1568,0.16]].forEach(([f,t]) => note(f,t,0.85,'sine',vol*0.7));
+            } else if (type === 'zen') {
+                note(174.61, 0, 2.3, 'sine', vol, 0.18);
+                note(261.63, 0.22, 1.9, 'sine', vol * 0.45, 0.18);
+            } else if (type === 'space') {
+                note(220, 0, 2.1, 'sine', vol * 0.8, 0.2);
+                note(329.63, 0.32, 1.7, 'triangle', vol * 0.45, 0.2);
+            } else if (type === 'marimba') {
+                [[392,0],[523.25,0.12],[659.25,0.24],[783.99,0.36]].forEach(([f,t]) => note(f,t,0.65,'sine',vol*0.9));
+            } else if (type === 'chime') {
+                [[523.25,0],[659.25,0.14],[783.99,0.28]].forEach(([f,t]) => note(f,t,0.9,'triangle',vol*0.85));
+            } else if (type === 'lullaby') {
+                [[392,0],[440,0.26],[493.88,0.52],[440,0.78]].forEach(([f,t]) => note(f,t,0.85,'sine',vol*0.8,0.1));
+            } else if (type === 'vibes') {
+                [[440,0],[554.37,0.15],[659.25,0.3]].forEach(([f,t]) => note(f,t,1.1,'sine',vol*0.75));
+            } else if (type === 'celesta') {
+                [[783.99,0],[987.77,0.1],[1174.66,0.2],[1318.5,0.3]].forEach(([f,t]) => note(f,t,0.75,'sine',vol*0.65));
+            } else if (type === 'pad') {
+                note(261.63, 0, 1.8, 'triangle', vol*0.5, 0.25);
+                note(329.63, 0.1, 1.7, 'triangle', vol*0.45, 0.25);
+                note(392, 0.2, 1.6, 'sine', vol*0.4, 0.25);
+            } else if (type === 'musicbox') {
+                [[1046.5,0],[1318.5,0.14],[1568,0.28],[1318.5,0.42]].forEach(([f,t]) => note(f,t,0.6,'triangle',vol*0.6,0.03));
+            } else if (type === 'drop') {
+                note(880, 0, 0.5, 'sine', vol*0.9, 0.02);
+                note(1174.66, 0.12, 0.7, 'sine', vol*0.6, 0.02);
+            } else if (type === 'chords') {
+                [261.63, 329.63, 392].forEach((f,i) => note(f, i*0.04, 1.6, 'sine', vol*0.5, 0.12));
+            }
+        } catch {}
+    }
+
+    function notify(msg) {
+        const toast = document.getElementById('toast');
+        const img = document.getElementById('toast-icon');
+        img.style.display = 'none';
+        document.getElementById('toast-text').textContent = msg;
+        toast.style.display = 'flex';
+        toast.style.borderColor = 'var(--accent)';
+        clearTimeout(notifyTimer);
+        notifyTimer = setTimeout(() => {
+            toast.style.display = 'none';
+            img.style.display = 'block';
+        }, 3000);
+    }
+
+    function showNotification(cfg) {
+        const toast = document.getElementById('toast');
+        const img = document.getElementById('toast-icon');
+        const hasIcon = cfg.icon?.startsWith('data:');
+        img.src = hasIcon ? cfg.icon : '';
+        img.style.display = hasIcon ? 'block' : 'none';
+        document.getElementById('toast-text').textContent = `${cfg.name}: пора забирать!`;
+        toast.style.borderColor = 'var(--accent)';
+        toast.style.display = 'flex';
+        clearTimeout(showNotification._t);
+        showNotification._t = setTimeout(() => { toast.style.display = 'none'; img.style.display = 'block'; }, 6000);
+        playSound();
+        if (settings.repeatSound) {
+            if (repeatTimer) clearInterval(repeatTimer);
+            repeatTimer = setInterval(() => {
+                const any = getAllTimers().some(c => { const st = state[c.id]; return st?.isRunning && getRemaining(c, st, Date.now()) <= 0; });
+                if (!any) { clearInterval(repeatTimer); repeatTimer = null; } else playSound();
+            }, 10000);
+        }
+    }
+
+    // ---- Фон (снег и звёзды) ----
+    const bgCanvas = document.getElementById('bgCanvas');
+    const bgCtx = bgCanvas.getContext('2d');
+
+    function resizeBg() { bgW = bgCanvas.width = window.innerWidth; bgH = bgCanvas.height = window.innerHeight; }
+    window.addEventListener('resize', resizeBg);
+
+    function initParticles(type) {
+        const w = bgW || innerWidth, h = bgH || innerHeight, arr = [], r = (a,b) => a + Math.random()*(b-a);
+        if (type === 'snow') for (let i=0;i<70;i++) arr.push({x:r(0,w),y:r(0,h),r:r(1.2,3.4),vy:r(.4,1.3),vx:r(-.4,.4)});
+        else if (type === 'stars') for (let i=0;i<110;i++) arr.push({x:r(0,w),y:r(0,h),r:r(.6,1.8),phase:r(0,6.28),speed:r(.01,.04)});
+        return arr;
+    }
+
+    function startBackground(type) {
+        bgType = type || 'none';
+        if (bgRaf) { cancelAnimationFrame(bgRaf); bgRaf = null; }
+        bgCtx.clearRect(0,0,bgCanvas.width,bgCanvas.height);
+        if (bgType === 'none') { bgCanvas.style.display = 'none'; return; }
+        bgCanvas.style.display = 'block'; resizeBg(); bgParticles = initParticles(bgType); loopBg();
+    }
+
+    function loopBg() {
+        if (bgType === 'none') return;
+        const ctx = bgCtx, w = bgW, h = bgH, t = performance.now();
+        ctx.clearRect(0,0,w,h);
+
+        if (bgType === 'snow') {
+            ctx.fillStyle = 'rgba(255,255,255,.68)';
+            bgParticles.forEach(p => { p.y+=p.vy; p.x+=p.vx; if(p.y>h+5){p.y=-5;p.x=Math.random()*w;} if(p.x<-5)p.x=w+5; if(p.x>w+5)p.x=-5; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,6.28); ctx.fill(); });
+        } else if (bgType === 'stars') {
+            bgParticles.forEach(p => { const a=.35+.45*Math.sin(t*p.speed+p.phase); ctx.fillStyle=`rgba(255,255,255,${a.toFixed(2)})`; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,6.28); ctx.fill(); });
+        }
+        bgRaf = requestAnimationFrame(loopBg);
+    }
+
+    function applyModifiersChange() {
+        const now = Date.now();
+        getAllTimers().forEach(cfg => {
+            if (cfg.cat !== 'bosses') return;
+            const st = state[cfg.id]; if (!st) return;
+            const newDur = getDuration(cfg);
+            if (st.isRunning) {
+                const oldTotal = st.totalDuration || cfg.duration;
+                const ratio = newDur / oldTotal;
+                st.remaining = Math.max(0, Math.round(st.remaining * ratio));
+                if (!cfg.isPlaytime) st.endTime = now + st.remaining;
+                st.totalDuration = newDur;
+            } else {
+                st.remaining = newDur;
+                st.totalDuration = newDur;
+            }
+            updateCard(cfg.id);
+        });
+        updateRespawnBadge();
+        saveState(); updateStats();
+    }
+
+    function updateSearchClearVisibility() {
+        const si = document.getElementById('searchInput');
+        const btn = document.getElementById('searchClearBtn');
+        if (!si || !btn) return;
+        btn.classList.toggle('visible', si.value.length > 0);
+    }
+
+    function clearSearch() {
+        searchQuery = '';
+        const si = document.getElementById('searchInput');
+        if (si) si.value = '';
+        updateSearchClearVisibility();
+        renderList();
+    }
+
+    // ---- Обработчики ----
+    document.getElementById('toggleSettings').onclick = () => document.getElementById('settingsPanel').classList.toggle('open');
+    document.getElementById('appTitle').onclick = () => {
+        document.getElementById('settingsPanel').classList.add('open');
+        const ti = document.getElementById('titleInput');
+        ti.focus(); ti.select();
+    };
+    document.getElementById('titleInput').oninput = e => {
+        settings.title = e.target.value.trim() || 'BSS Timer';
+        saveSettings();
+        document.getElementById('titleText').textContent = settings.title;
+        document.title = settings.title;
+    };
+
+    document.getElementById('themeSelect').onchange = e => {
+        settings.theme = e.target.value; settings.accentCustom = false; saveSettings(); applySettings();
+    };
+    document.querySelectorAll('#accentSwatches .swatch').forEach(s => s.onclick = () => {
+        settings.accent = s.dataset.color; settings.accentCustom = true; saveSettings(); applySettings();
+    });
+    document.getElementById('accentPicker').oninput = e => {
+        settings.accent = e.target.value; settings.accentCustom = true; saveSettings(); applySettings();
+    };
+    document.getElementById('resetAccentBtn').onclick = () => {
+        settings.accentCustom = false; saveSettings(); applySettings();
+    };
+    document.getElementById('glassToggle').onchange = e => { settings.glass = e.target.checked; saveSettings(); applySettings(); };
+    document.getElementById('bgSelect').onchange = e => { settings.background = e.target.value; saveSettings(); applySettings(); };
+    document.getElementById('compactToggle').onchange = e => { settings.compact = e.target.checked; saveSettings(); applySettings(); };
+    document.getElementById('fontScaleRange').oninput = e => { settings.fontScale = parseFloat(e.target.value); saveSettings(); applySettings(); };
+
+    document.getElementById('cardShapeSelect').onchange = e => { settings.cardShape = e.target.value; saveSettings(); applySettings(); };
+    document.getElementById('borderStyleSelect').onchange = e => { settings.borderStyle = e.target.value; saveSettings(); applySettings(); };
+    document.getElementById('borderColorMode').onchange = e => { settings.borderColorMode = e.target.value; saveSettings(); applySettings(); };
+    document.getElementById('borderColorPicker').oninput = e => { settings.borderColor = e.target.value; settings.borderColorMode = 'custom'; document.getElementById('borderColorMode').value = 'custom'; saveSettings(); applySettings(); };
+
+    document.getElementById('giftedViciousToggle').onchange = e => {
+        settings.giftedVicious = e.target.checked;
+        saveSettings();
+        applyModifiersChange();
+    };
+    document.getElementById('amuletRespawnToggle').onchange = e => {
+        settings.amuletRespawn = e.target.checked;
+        saveSettings();
+        applyModifiersChange();
+    };
+    document.getElementById('amuletRespawnPercent').oninput = e => {
+        let v = parseInt(e.target.value, 10);
+        if (isNaN(v) || v < 0) v = 0;
+        if (v > 90) v = 90;
+        settings.amuletRespawnPercent = v;
+        saveSettings();
+        applyModifiersChange();
+    };
+
+    document.getElementById('soundToggle').onchange = e => { settings.sound = e.target.checked; saveSettings(); };
+    document.getElementById('soundSelect').onchange = e => { settings.soundType = e.target.value; saveSettings(); playSound(); };
+    document.getElementById('volumeRange').oninput = e => { settings.volume = parseFloat(e.target.value); saveSettings(); };
+    document.getElementById('testSoundBtn').onclick = playSound;
+    document.getElementById('repeatSoundToggle').onchange = e => { settings.repeatSound = e.target.checked; saveSettings(); };
+
+    document.getElementById('welcomeToggle').onchange = e => { settings.welcomeEnabled = e.target.checked; saveSettings(); };
+    document.getElementById('showWelcomeBtn').onclick = () => document.getElementById('welcomeModal').classList.add('open');
+    document.getElementById('closeWelcomeBtn').onclick = () => document.getElementById('welcomeModal').classList.remove('open');
+
+    document.getElementById('customColor').oninput = e => {
+        document.getElementById('customColorPreview').style.background = e.target.value;
+    };
+    document.getElementById('addCustomBtn').onclick = () => {
+        const name = document.getElementById('customName').value.trim();
+        const emoji = document.getElementById('customEmoji').value.trim() || '⏱';
+        const h = Math.max(0, parseInt(document.getElementById('customH').value,10)||0);
+        const m = Math.max(0, parseInt(document.getElementById('customM').value,10)||0);
+        const s = Math.max(0, parseInt(document.getElementById('customS').value,10)||0);
+        const color = document.getElementById('customColor').value || '#66bb6a';
+        const isPlaytime = document.getElementById('customPlaytime').checked;
+        const duration = (h*3600 + m*60 + s) * 1000;
+        if (!name) return notify('Введите название таймера');
+        if (duration <= 0) return notify('Длительность должна быть больше 0');
+        const id = 'custom_' + Date.now();
+        settings.customTimers.push({ id, name, icon: emoji, color, duration, custom: true, cat: 'all', isPlaytime });
+        state[id] = { endTime:null, remaining:duration, totalDuration:duration, isRunning:false, isPlaytimeActive:false, notified:false };
+        rebuildMap(); saveSettings(); saveState();
+        document.getElementById('customName').value = '';
+        renderList();
+    };
+
+    document.getElementById('searchInput').oninput = e => {
+        searchQuery = e.target.value.trim().toLowerCase();
+        updateSearchClearVisibility();
+        renderList();
+    };
+    document.getElementById('searchClearBtn').onclick = () => {
+        clearSearch();
+        document.getElementById('searchInput').focus();
+    };
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+            const si = document.getElementById('searchInput');
+            if ((si && si.value) || searchQuery) {
+                clearSearch();
+                if (si) si.focus();
+            }
+        }
+    });
+
+    const download = (filename, content, type) => {
+        const blob = new Blob([content], { type });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+    };
+
+    document.getElementById('downloadHtmlBtn').onclick = () => {
+        const clone = document.documentElement.cloneNode(true);
+        clone.querySelector('#timers').innerHTML = '';
+        clone.querySelector('#settingsPanel').classList.remove('open');
+        clone.querySelector('#welcomeModal').classList.remove('open');
+        const toastEl = clone.querySelector('#toast');
+        if (toastEl) toastEl.style.display = 'none';
+        const canvas = clone.querySelector('#bgCanvas');
+        if (canvas) { canvas.width = 0; canvas.height = 0; }
+        const si = clone.querySelector('#searchInput');
+        if (si) { si.value = ''; si.setAttribute('value',''); }
+        const sc = clone.querySelector('#searchClearBtn');
+        if (sc) sc.classList.remove('visible');
+
+        // Удаляем старый init-скрипт, чтобы не было дублей при повторном скачивании
+        clone.querySelector('#bss-init-script')?.remove();
+
+        const scripts = clone.querySelectorAll('script');
+        const mainScript = scripts[scripts.length - 1];
+        if (mainScript) {
+            const initScript = document.createElement('script');
+            initScript.id = 'bss-init-script';
+            initScript.textContent = 'window.__BSS_INIT__ = ' + JSON.stringify({ settings, state }).replace(/</g,'\\u003c') + ';';
+            mainScript.parentNode.insertBefore(initScript, mainScript);
+        }
+        download('bss-timer.html', '<!DOCTYPE html>\n' + clone.outerHTML, 'text/html');
+    };
+    document.getElementById('exportSettingsBtn').onclick = () => {
+        download('bss-timer-settings.json', JSON.stringify({ settings, state }, null, 2), 'application/json');
+    };
+    document.getElementById('importSettingsBtn').onclick = () => document.getElementById('importFileInput').click();
+    document.getElementById('importFileInput').onchange = e => {
+        const file = e.target.files?.[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            try {
+                const d = JSON.parse(reader.result);
+                if (d.settings) settings = Object.assign(settings, d.settings);
+                if (d.state) state = Object.assign(state, d.state);
+                rebuildMap();
+                getAllTimers().forEach(t => {
+                    if (state[t.id] && !state[t.id].totalDuration) state[t.id].totalDuration = getDuration(t);
+                });
+                saveSettings(); saveState(); applySettings(); buildTabs(); renderList();
+            } catch { notify('Ошибка чтения файла настроек'); }
+        };
+        reader.readAsText(file); e.target.value = '';
+    };
+
+    document.getElementById('globalToggleBtn').onclick = () => {
+        const any = getAllTimers().some(t => state[t.id]?.isRunning);
+        getAllTimers().forEach(t => any ? resetTimer(t.id) : startTimer(t.id));
+    };
+    document.getElementById('toast').onclick = () => {
+        document.getElementById('toast').style.display = 'none';
+        document.getElementById('toast-icon').style.display = 'block';
+    };
+
+    // ---- Старт ----
+    loadAll();
+    applySettings();
+    buildTabs();
+    renderList();
+    updateSearchClearVisibility();
+    if (settings.welcomeEnabled !== false) {
+        document.getElementById('welcomeModal').classList.add('open');
+    }
+    setInterval(tick, 500);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+    window.addEventListener('focus', tick);
+    window.addEventListener('beforeunload', saveState);
+})();
+</script>
+</body>
+</html>
